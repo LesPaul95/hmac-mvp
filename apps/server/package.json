@@ -1,0 +1,12 @@
+{
+  "name": "express-api",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4",
+    "ioredis": "^5"
+  }
+}
