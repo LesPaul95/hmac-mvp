@@ -13,10 +13,10 @@ function now() {
   return Math.floor(Date.now() / 1000);
 }
 
-app.get("/session", async (req, res) => {
-  const sessionKey = crypto.randomBytes(32).toString("hex");
-  await redis.set(`session:${sessionKey}`, 1, "EX", 3600);
-  res.json({ sessionKey });
+app.get("/session", async (_, res) => {
+  const sessionId = crypto.randomBytes(32).toString("hex");
+  await redis.set(`session:${sessionId}`, 1, "EX", 3600);
+  res.json({ sessionId });
 });
 
 app.post("/secure", async (req, res) => {

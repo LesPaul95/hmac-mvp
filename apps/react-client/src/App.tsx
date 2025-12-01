@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import { hmacSignHex } from "./lib/signer";
 
 export default function App() {
-  const [session, setSession] = useState(null);
+  const [session, setSession] = useState<{ sessionId: string } | null>(null);
+  const [responses, setResponses] = useState<unknown[]>([]);
   useEffect(() => {
     fetch("http://localhost:5173/api/session")
       .then((r) => r.json())
@@ -17,20 +18,21 @@ export default function App() {
     const ts = Date.now().toString();
     const nonce = crypto.randomUUID();
     const canonical = `POST:/api/secure:${bodyText}:${ts}:${nonce}`;
-    const sig = await hmacSignHex(session.sessionKey, canonical);
+    const sig = await hmacSignHex(session.sessionId, canonical);
+    const headers = {
+      "Content-Type": "application/json",
+      "X-Signature": sig,
+      "X-Timestamp": ts,
+      "X-Nonce": nonce,
+      "X-Session-Id": session.sessionId,
+    };
     const res = await fetch(route, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Signature": sig,
-        "X-Timestamp": ts,
-        "X-Nonce": nonce,
-        "X-Session-Id": session.sessionKey,
-      },
+      headers,
       body: bodyText,
     });
     const j = await res.json();
-    alert(JSON.stringify(j));
+    setResponses((prev) => [...prev, { headers, response: j }]);
   }
 
   return (
@@ -38,6 +40,7 @@ export default function App() {
       <h1>MVP Signed Requests</h1>
       <pre>{JSON.stringify(session, null, 2)}</pre>
       <button onClick={send}>Send signed request</button>
+      <pre>{JSON.stringify(responses, null, 2)}</pre>
     </div>
   );
 }
