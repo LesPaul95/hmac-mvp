@@ -1,9 +1,11 @@
 import express from "express";
 import crypto from "crypto";
 import Redis from "ioredis";
+import { XorCipher } from "./cipher.js";
 
 const app = express();
-app.use(express.json());
+// app.use(express.json());
+app.use(express.text());
 const redis = new Redis({
   host: "127.0.0.1",
   port: 6379,
@@ -20,7 +22,7 @@ app.get("/session", async (_, res) => {
 });
 
 app.post("/secure", async (req, res) => {
-  const { body } = req.body;
+  console.time();
   const signature = String(req.headers["x-signature"] || "");
   const timestamp = String(req.headers["x-timestamp"] || "");
   const nonce = String(req.headers["x-nonce"] || "");
@@ -44,12 +46,9 @@ app.post("/secure", async (req, res) => {
 
   await redis.set(`nonce:${nonce}`, 1, "EX", 60);
 
-  const bodyText =
-    typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
-  const method = req.method || "GET";
-  const path = req.url || "/api/secure";
+  const xorCipher = new XorCipher(sessionId);
+  const bodyText = xorCipher.decryptFromString(req.body);
 
-  console.time();
   const canonical = `POST:/api/secure:${bodyText}:${timestamp}:${nonce}`;
   const expected = crypto
     .createHmac("sha256", Buffer.from(sessionId, "hex"))
@@ -57,11 +56,11 @@ app.post("/secure", async (req, res) => {
     .digest("hex");
 
   if (!timingSafeEq(expected, signature)) {
-    return res.status(403).json({ error: "invalid signature" });
+    return res.status(403).json({ error: "INVALID_SIGNATURE" });
   }
   console.timeEnd();
 
-  res.json({ ok: true, echo: body });
+  res.json({ ok: true });
 });
 
 // timing-safe compare
